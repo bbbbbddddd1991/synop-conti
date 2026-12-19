@@ -1,0 +1,409 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>시놉·콘티 메이커</title>
+<style>
+:root{--bg:#f6f4ef;--card:#fffdf8;--ink:#23221f;--sub:#76726a;--line:#e2ddd2;--acc:#b0472b;--acc2:#2f5d62}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.65 Pretendard,"Apple SD Gothic Neo",-apple-system,sans-serif;word-break:keep-all}
+header{padding:28px 5vw 10px}
+h1{margin:0;font-size:26px;letter-spacing:-.03em}
+header p{margin:4px 0 0;color:var(--sub)}
+main{max-width:1080px;margin:0 auto;padding:10px 5vw 80px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px;margin:18px 0}
+.card h2{margin:0 0 14px;font-size:18px}
+.step{display:inline-block;background:var(--ink);color:#fff;border-radius:99px;font-size:12px;padding:2px 10px;margin-right:8px;vertical-align:2px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px 16px}
+label{display:block;font-size:13px;color:var(--sub);margin-bottom:4px}
+input,select,textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:#fff;font:inherit;color:inherit}
+textarea{min-height:70px;resize:vertical}
+.full{grid-column:1/-1}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+button{border:0;border-radius:9px;padding:10px 16px;font:inherit;font-weight:600;cursor:pointer;background:var(--acc);color:#fff}
+button.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}
+button.small{padding:5px 10px;font-size:12px;font-weight:500}
+button:disabled{opacity:.5;cursor:wait}
+.hint{font-size:13px;color:var(--sub);margin-top:8px}
+.log{display:grid;gap:10px}
+.opt{border:1px solid var(--line);border-radius:10px;padding:14px;background:#fff;cursor:pointer}
+.opt:hover{border-color:var(--acc)}
+.opt.on{border:2px solid var(--acc);background:#fff7f3}
+.opt b{display:block;margin-bottom:4px}
+.tag{display:inline-block;font-size:11px;background:#eee8dc;border-radius:5px;padding:1px 7px;margin-right:4px;color:#5a554b}
+.syn{white-space:pre-wrap;background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px}
+.people{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
+.person{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px}
+.beats li{margin:4px 0}
+.shots{display:grid;gap:12px}
+.shot{display:grid;grid-template-columns:70px 1fr;gap:14px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px}
+.shot .no{font-size:24px;font-weight:800;color:var(--acc2);line-height:1}
+.shot .no small{display:block;font-size:12px;font-weight:500;color:var(--sub);margin-top:6px}
+.shot .meta{margin-bottom:6px}
+.prompt{margin-top:8px;background:#f3f1ec;border-radius:8px;padding:10px;font:12.5px/1.55 ui-monospace,Menlo,monospace;white-space:pre-wrap}
+.err{color:#b00020;white-space:pre-wrap}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+details summary{cursor:pointer;color:var(--sub);font-size:13px}
+.hidden{display:none}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:9px 18px;border-radius:99px;font-size:14px;opacity:0;transition:.25s;pointer-events:none}
+.toast.on{opacity:1}
+</style>
+</head>
+<body>
+<header>
+  <h1>시놉·콘티 메이커</h1>
+  <p>한 줄 아이디어 → 로그라인 3개 → 시놉시스·인물·비트 → 샷별 콘티와 영상 프롬프트</p>
+</header>
+<main>
+
+<!-- 설정 -->
+<section class="card">
+  <div class="row"><h2 style="margin:0">⚙️ 연결</h2>
+    <details><summary>API 키 없이 쓰는 법</summary>
+      <p class="hint">키가 없으면 각 단계의 <b>“프롬프트 복사”</b>를 눌러 Claude 채팅에 붙여 넣고, 나온 답(JSON)을 아래 <b>“답 붙여넣기”</b> 칸에 넣으면 똑같이 화면에 정리돼요.</p>
+    </details>
+  </div>
+  <div class="grid" style="margin-top:12px">
+    <div><label>Anthropic API 키 (이 맥 브라우저에만 저장)</label><input id="key" type="password" placeholder="sk-ant-..."></div>
+    <div><label>모델</label>
+      <select id="model">
+        <option value="claude-opus-5-5">Claude Opus 5.5 (기본·추천)</option>
+        <option value="claude-sonnet-5-5">Claude Sonnet 5.5 (빠름·저렴)</option>
+        <option value="claude-fable-5-2">Claude Fable 5.2 (최고·비쌈)</option>
+      </select></div>
+  </div>
+</section>
+
+<!-- 1. 입력 -->
+<section class="card">
+  <h2><span class="step">1</span>아이디어</h2>
+  <div class="grid">
+    <div class="full"><label>한 줄 아이디어</label><textarea id="idea" placeholder="예) 결혼식 전날 밤, 신부가 돌아가신 아빠의 낡은 카메라로 마지막 필름 한 롤을 찍는다"></textarea></div>
+    <div><label>영상 종류</label>
+      <select id="kind"><option>단편 영화</option><option>광고 (브랜드 필름)</option><option>뮤직비디오</option><option>숏폼 릴스</option><option>웨딩·가족 시네마 필름</option><option>애니메이션</option></select></div>
+    <div><label>길이</label>
+      <select id="len"><option value="15">15초</option><option value="30" selected>30초</option><option value="60">60초</option><option value="90">90초</option><option value="180">3분</option><option value="300">5분</option></select></div>
+    <div><label>화면비</label><select id="ratio"><option>9:16 (세로)</option><option selected>16:9 (가로)</option><option>2.39:1 (시네마)</option><option>1:1</option></select></div>
+    <div><label>이야기 구조</label>
+      <select id="struct">
+        <option value="auto">알아서 (길이에 맞게)</option>
+        <option value="스토리 서클 8단계 (You-Need-Go-Search-Find-Take-Return-Change)">스토리 서클 8단계 – 짧은 영상</option>
+        <option value="3막 구조 (설정-대립-해결)">3막 구조</option>
+        <option value="기승전결">기승전결</option>
+        <option value="Save the Cat 15비트">Save the Cat 15비트 – 긴 영상</option>
+        <option value="광고 구조 (훅-공감-전환-브랜드 순간-여운)">광고 구조 (훅→여운)</option>
+      </select></div>
+    <div><label>톤·장르</label><input id="tone" placeholder="예) 담백한 드라마, 따뜻하지만 눈물 짜내지 않게"></div>
+    <div><label>영상 생성 모델</label>
+      <select id="vmodel"><option>Kling 4.5</option><option>Higgsfield Muse Video 2</option><option>Seedance 2</option><option>Veo 3.1</option><option>MiniMax H3</option><option>모델 상관없음</option></select></div>
+    <div><label>참고 감독·광고·작품 (선택)</label><input id="ref" placeholder="예) 고레에다 히로카즈, 샤넬 No.5 광고"></div>
+    <div><label>등장인물 메모 (선택)</label><input id="cast" placeholder="예) 신부(30대 초), 엄마, 강아지"></div>
+    <div class="full"><label>꼭 넣을 것 / 빼야 할 것 (선택)</label><input id="must" placeholder="예) 대사 없이, 마지막 컷은 웃는 얼굴, 자막 넣지 않기"></div>
+  </div>
+  <div class="btns">
+    <button id="b1" onclick="run(1)">로그라인 3개 뽑기</button>
+    <button class="ghost" onclick="copyPrompt(1)">프롬프트 복사</button>
+  </div>
+  <details style="margin-top:10px"><summary>답 붙여넣기 (키 없이 쓸 때)</summary>
+    <textarea id="paste1" placeholder="Claude가 준 JSON 답을 여기에 붙여 넣기"></textarea>
+    <div class="btns"><button class="ghost small" onclick="pasteIn(1)">화면에 정리</button></div>
+  </details>
+  <div id="out1" class="log" style="margin-top:14px"></div>
+</section>
+
+<!-- 2. 시놉 -->
+<section class="card hidden" id="sec2">
+  <h2><span class="step">2</span>시놉시스와 콘티</h2>
+  <p class="hint">위에서 로그라인을 골랐어요. 직접 고쳐도 돼요.</p>
+  <textarea id="logline"></textarea>
+  <div class="grid" style="margin-top:10px">
+    <div><label>샷 수 (비우면 길이에 맞게)</label><input id="shotn" type="number" min="3" max="40" placeholder="자동"></div>
+    <div><label>프롬프트 언어</label><select id="plang"><option value="en">영어 (영상 모델용)</option><option value="ko">한국어</option></select></div>
+  </div>
+  <div class="btns">
+    <button id="b2" onclick="run(2)">시놉시스 + 콘티 만들기</button>
+    <button class="ghost" onclick="copyPrompt(2)">프롬프트 복사</button>
+  </div>
+  <details style="margin-top:10px"><summary>답 붙여넣기 (키 없이 쓸 때)</summary>
+    <textarea id="paste2"></textarea>
+    <div class="btns"><button class="ghost small" onclick="pasteIn(2)">화면에 정리</button></div>
+  </details>
+  <div id="out2" style="margin-top:14px"></div>
+</section>
+
+<!-- 3. 내보내기 -->
+<section class="card hidden" id="sec3">
+  <div class="row"><h2 style="margin:0"><span class="step">3</span>저장</h2>
+    <div class="btns" style="margin:0">
+      <button class="ghost" onclick="copyAll()">전체 복사 (md)</button>
+      <button class="ghost" onclick="copyAllPrompts()">영상 프롬프트만 복사</button>
+      <button onclick="download()">md 파일로 받기</button>
+    </div></div>
+  <p class="hint">고칠 샷이 있으면 아래에 적고 다시 만들 수 있어요.</p>
+  <textarea id="fix" placeholder="예) 3번 샷을 클로즈업으로, 마지막을 더 조용하게"></textarea>
+  <div class="btns"><button id="b3" onclick="run(3)">이 요청대로 고치기</button><button class="ghost" onclick="copyPrompt(3)">프롬프트 복사</button></div>
+</section>
+
+<section class="card" id="histCard">
+  <div class="row"><h2 style="margin:0">🗂 지난 작업</h2><button class="ghost small" onclick="clearHist()">목록 비우기</button></div>
+  <div id="hist" class="log" style="margin-top:12px"></div>
+</section>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+let state = { loglines: [], picked: null, result: null };
+
+// 키·모델 기억
+$('key').value = localStorage.getItem('sc_key') || '';
+$('model').value = localStorage.getItem('sc_model') || 'claude-opus-5-5';
+$('key').onchange = () => localStorage.setItem('sc_key', $('key').value.trim());
+$('model').onchange = () => localStorage.setItem('sc_model', $('model').value);
+
+function toast(t){ const el=$('toast'); el.textContent=t; el.classList.add('on'); setTimeout(()=>el.classList.remove('on'),1600); }
+function esc(s){ return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+function brief(){
+  return `- 아이디어: ${$('idea').value.trim()}
+- 영상 종류: ${$('kind').value}
+- 길이: ${$('len').value}초
+- 화면비: ${$('ratio').value}
+- 이야기 구조: ${$('struct').value==='auto' ? '길이에 맞게 가장 알맞은 구조를 골라 쓰기 (15~60초는 스토리 서클이나 광고 구조, 90초 이상은 3막 또는 기승전결)' : $('struct').value}
+- 톤·장르: ${$('tone').value || '자유'}
+- 영상 생성 모델: ${$('vmodel').value}
+- 참고: ${$('ref').value || '없음'}
+- 등장인물 메모: ${$('cast').value || '없음'}
+- 꼭 넣을 것/뺄 것: ${$('must').value || '없음'}`;
+}
+
+const SYSTEM = `당신은 영화·광고 감독이자 시나리오 작가입니다. AI 영상 모델로 찍을 짧은 영상의 시놉시스와 콘티를 씁니다.
+원칙:
+- 비트는 앞의 결과이자 다음의 원인이 되게 잇는다 ("그리고"가 아니라 "그래서/그런데").
+- 감정을 이름으로 말하지 말고 카메라에 보이는 행동·소품·빛으로 보여 준다.
+- 주인공은 처음과 끝이 달라야 한다.
+- 영상 모델이 한 샷에 하나의 움직임만 하도록 샷을 나눈다. 한 샷은 3~10초.
+- 같은 인물은 모든 샷 프롬프트에서 같은 외모 묘사(나이·머리·옷)로 부른다.
+- 흔한 표현(cinematic, epic, stunning, masterpiece)은 쓰지 않고 렌즈·빛·구도·움직임을 구체적으로 쓴다.
+- 한국어는 쉬운 말, 담백한 문장.
+- 답은 반드시 JSON 하나만. 앞뒤 설명이나 코드블록 표시 없이.`;
+
+function promptFor(step){
+  if(step===1) return `아래 기획으로 서로 결이 다른 로그라인 3개를 써 주세요.
+
+${brief()}
+
+JSON 형식:
+{"loglines":[{"title":"가제","logline":"한 문장 로그라인 (주인공+욕망+장애물+걸린 것)","angle":"이 안의 다른 점 한 줄","structure":"쓸 구조 이름"}]}`;
+
+  const shotn = $('shotn').value ? `샷 수: ${$('shotn').value}개` : `샷 수: 길이에 맞게 (대략 ${Math.max(3, Math.round($('len').value/5))}개 안팎)`;
+  const lang = $('plang').value==='en' ? '영어' : '한국어';
+  const base = `기획:
+${brief()}
+
+고른 로그라인: ${$('logline').value.trim()}
+${shotn}
+영상 프롬프트 언어: ${lang} (${$('vmodel').value}에 바로 넣을 수 있게, 샷마다 따로 읽어도 되도록 인물·장소·빛을 다시 적기)
+
+JSON 형식:
+{
+ "title":"제목",
+ "logline":"최종 로그라인",
+ "intent":"기획의도 2~3문장",
+ "structure":"쓴 구조 이름",
+ "characters":[{"name":"이름","look":"외모·옷 (프롬프트에 그대로 쓸 묘사)","want":"원하는 것","lack":"결핍·상처","arc":"처음 → 끝 변화"}],
+ "beats":[{"name":"비트 이름","text":"한두 문장"}],
+ "synopsis":"한국어 시놉시스 600~1000자, 문단 나누기",
+ "look":{"palette":"색감","light":"빛","lens":"렌즈·카메라","sound":"음악·소리 방향"},
+ "shots":[{"no":1,"sec":"0:00-0:04","size":"샷 크기 (예: 클로즈업)","camera":"카메라 움직임","action":"화면에 보이는 것 (한국어)","sound":"소리·대사 (없으면 '없음')","prompt":"영상 모델 프롬프트"}]
+}`;
+  if(step===2) return base;
+  return base + `
+
+지금 결과:
+${JSON.stringify(state.result)}
+
+고칠 요청: ${$('fix').value.trim()}
+요청한 부분만 고치고 나머지는 그대로 둔 전체 JSON을 다시 주세요.`;
+}
+
+function copyText(t){
+  const fallback = () => {
+    const ta=document.createElement('textarea'); ta.value=t; ta.setAttribute('readonly','');
+    ta.style.position='fixed'; ta.style.opacity='0'; document.body.appendChild(ta);
+    ta.select(); ta.setSelectionRange(0, t.length);
+    try{ document.execCommand('copy'); toast('복사했어요'); }catch(e){ toast('복사가 막혔어요. 길게 눌러 복사해 주세요'); }
+    ta.remove();
+  };
+  if(navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(t).then(()=>toast('복사했어요')).catch(fallback);
+  else fallback();
+}
+function copyPrompt(step){
+  if(step===1 && !$('idea').value.trim()) return toast('아이디어를 먼저 적어 주세요');
+  copyText(SYSTEM + '\n\n' + promptFor(step));
+}
+
+function parseJSON(text){
+  const s = text.indexOf('{'), e = text.lastIndexOf('}');
+  if(s<0||e<0) throw new Error('답에서 JSON을 찾지 못했어요.');
+  return JSON.parse(text.slice(s, e+1));
+}
+
+async function callClaude(userText, btn){
+  const key = $('key').value.trim();
+  if(!key) throw new Error('API 키가 없어요. 키를 넣거나 “프롬프트 복사”로 Claude 채팅에서 만들어 주세요.');
+  const model = $('model').value;
+  btn.disabled = true; const old = btn.textContent; btn.textContent = '만드는 중… (30초~2분)';
+  try{
+    const headers = {
+      'content-type':'application/json',
+      'x-api-key': key,
+      'anthropic-version':'2026-10-21',
+      'anthropic-dangerous-direct-browser-access':'true',
+      'anthropic-beta':'server-side-fallback-2026-07-01'
+    };
+    const body = {
+      model, max_tokens: 16000,
+      system: SYSTEM,
+      output_config: { effort: 'medium' },
+      fallbacks: 'default',
+      messages: [{ role:'user', content: userText }]
+    };
+    const r = await fetch('https://api.anthropic.com/v1/messages', { method:'POST', headers, body: JSON.stringify(body) });
+    const data = await r.json();
+    if(!r.ok){
+      const msg = data?.error?.message || r.status;
+      const ko = r.status===401 ? 'API 키가 맞지 않아요.' : r.status===429 ? '잠깐 요청이 많아요. 1분 뒤 다시 눌러 주세요.' : r.status===529 ? '서버가 바빠요. 잠시 뒤 다시 눌러 주세요.' : '요청이 거절됐어요.';
+      throw new Error(ko + '\n(원문: ' + msg + ')');
+    }
+    if(data.stop_reason === 'refusal') throw new Error('모델이 이 내용은 만들 수 없다고 했어요. 아이디어 표현을 바꿔 보세요.');
+    if(data.stop_reason === 'max_tokens') throw new Error('답이 너무 길어 중간에 끊겼어요. 샷 수를 줄여 보세요.');
+    const text = (data.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('');
+    return parseJSON(text);
+  } finally { btn.disabled = false; btn.textContent = old; }
+}
+
+async function run(step){
+  const out = step===1 ? $('out1') : $('out2');
+  if(step===1 && !$('idea').value.trim()) return toast('아이디어를 먼저 적어 주세요');
+  if(step===3 && !$('fix').value.trim()) return toast('고칠 내용을 적어 주세요');
+  try{
+    const j = await callClaude(promptFor(step), $('b'+step));
+    step===1 ? showLoglines(j) : showResult(j);
+  }catch(e){ out.innerHTML = `<div class="err">${esc(e.message)}</div>`; if(step===3) $('sec2').scrollIntoView({behavior:'smooth'}); }
+}
+
+function pasteIn(step){
+  try{ const j = parseJSON($('paste'+step).value); step===1 ? showLoglines(j) : showResult(j); }
+  catch(e){ toast('JSON 모양이 아니에요. 답 전체를 붙여 넣어 주세요'); }
+}
+
+function showLoglines(j){
+  state.loglines = j.loglines || [];
+  $('out1').innerHTML = state.loglines.map((l,i)=>`
+    <div class="opt" onclick="pick(${i})" id="opt${i}">
+      <b>${i+1}. ${esc(l.title)}</b>${esc(l.logline)}
+      <div style="margin-top:6px"><span class="tag">${esc(l.structure)}</span><span class="hint">${esc(l.angle)}</span></div>
+    </div>`).join('') + '<p class="hint">마음에 드는 걸 눌러 고르세요.</p>';
+}
+function pick(i){
+  document.querySelectorAll('.opt').forEach(o=>o.classList.remove('on'));
+  $('opt'+i).classList.add('on');
+  const l = state.loglines[i];
+  $('logline').value = `${l.title} — ${l.logline}`;
+  $('sec2').classList.remove('hidden');
+  $('sec2').scrollIntoView({behavior:'smooth'});
+}
+
+function showResult(j){
+  state.result = j;
+  const lk = j.look||{};
+  $('out2').innerHTML = `
+    <h2 style="font-size:22px;margin:6px 0">${esc(j.title)}</h2>
+    <p><b>로그라인</b> ${esc(j.logline)}</p>
+    <p><b>기획의도</b> ${esc(j.intent)}</p>
+    <p><span class="tag">${esc(j.structure)}</span>
+       <span class="tag">색 ${esc(lk.palette)}</span><span class="tag">빛 ${esc(lk.light)}</span>
+       <span class="tag">렌즈 ${esc(lk.lens)}</span><span class="tag">소리 ${esc(lk.sound)}</span></p>
+    <h3>인물</h3>
+    <div class="people">${(j.characters||[]).map(c=>`<div class="person"><b>${esc(c.name)}</b><div class="hint">${esc(c.look)}</div>
+      <div>원함: ${esc(c.want)}</div><div>결핍: ${esc(c.lack)}</div><div>변화: ${esc(c.arc)}</div></div>`).join('')}</div>
+    <h3>비트</h3>
+    <ol class="beats">${(j.beats||[]).map(b=>`<li><b>${esc(b.name)}</b> — ${esc(b.text)}</li>`).join('')}</ol>
+    <div class="row"><h3>시놉시스</h3><button class="ghost small" onclick="copyText(state.result.synopsis)">복사</button></div>
+    <div class="syn">${esc(j.synopsis)}</div>
+    <h3>콘티 (${(j.shots||[]).length}샷)</h3>
+    <div class="shots">${(j.shots||[]).map((s,i)=>`
+      <div class="shot"><div class="no">${esc(s.no)}<small>${esc(s.sec)}</small></div>
+        <div><div class="meta"><span class="tag">${esc(s.size)}</span><span class="tag">${esc(s.camera)}</span></div>
+          <div>${esc(s.action)}</div><div class="hint">🔊 ${esc(s.sound)}</div>
+          <div class="prompt">${esc(s.prompt)}</div>
+          <div class="btns" style="margin-top:6px"><button class="ghost small" onclick="copyText(state.result.shots[${i}].prompt)">프롬프트 복사</button></div>
+        </div></div>`).join('')}</div>`;
+  $('sec2').classList.remove('hidden');
+  $('sec3').classList.remove('hidden');
+  saveHist(j);
+}
+
+function toMd(j){
+  const lk=j.look||{};
+  return `# ${j.title}
+
+**로그라인** ${j.logline}
+
+**기획의도** ${j.intent}
+
+- 구조: ${j.structure}
+- 길이·화면비: ${$('len').value}초 / ${$('ratio').value} / ${$('vmodel').value}
+- 룩: 색 ${lk.palette} · 빛 ${lk.light} · 렌즈 ${lk.lens} · 소리 ${lk.sound}
+
+## 인물
+${(j.characters||[]).map(c=>`- **${c.name}** (${c.look}) — 원함: ${c.want} / 결핍: ${c.lack} / 변화: ${c.arc}`).join('\n')}
+
+## 비트
+${(j.beats||[]).map((b,i)=>`${i+1}. **${b.name}** — ${b.text}`).join('\n')}
+
+## 시놉시스
+${j.synopsis}
+
+## 콘티
+${(j.shots||[]).map(s=>`### ${s.no}. ${s.sec} · ${s.size} · ${s.camera}
+- 화면: ${s.action}
+- 소리: ${s.sound}
+
+\`\`\`
+${s.prompt}
+\`\`\``).join('\n\n')}
+`;
+}
+function copyAll(){ copyText(toMd(state.result)); }
+function copyAllPrompts(){ copyText((state.result.shots||[]).map(s=>`[${s.no}] ${s.sec}\n${s.prompt}`).join('\n\n')); }
+function download(){
+  const j=state.result; const blob=new Blob([toMd(j)],{type:'text/markdown'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download=`콘티_${(j.title||'제목없음').replace(/[\\/:*?"<>|]/g,'')}.md`; a.click();
+}
+
+// 지난 작업
+function saveHist(j){
+  const h = JSON.parse(localStorage.getItem('sc_hist')||'[]');
+  h.unshift({ t: new Date().toLocaleString('ko-KR'), form: getForm(), result: j });
+  localStorage.setItem('sc_hist', JSON.stringify(h.slice(0,30)));
+  renderHist();
+}
+function getForm(){ return Object.fromEntries(['idea','kind','len','ratio','struct','tone','vmodel','ref','cast','must','logline','shotn','plang'].map(k=>[k,$(k).value])); }
+function loadHist(i){
+  const h = JSON.parse(localStorage.getItem('sc_hist')||'[]')[i];
+  Object.entries(h.form).forEach(([k,v])=>{ if($(k)) $(k).value=v; });
+  showResult(h.result); $('sec2').scrollIntoView({behavior:'smooth'});
+}
+function renderHist(){
+  const h = JSON.parse(localStorage.getItem('sc_hist')||'[]');
+  $('hist').innerHTML = h.length ? h.map((x,i)=>`<div class="opt" onclick="loadHist(${i})"><b>${esc(x.result.title)}</b><span class="hint">${esc(x.t)} · ${esc(x.form.len)}초 · ${esc(x.form.vmodel)}</span></div>`).join('') : '<p class="hint">아직 없어요.</p>';
+}
+function clearHist(){ if(confirm('지난 작업 목록을 비울까요?')){ localStorage.removeItem('sc_hist'); renderHist(); } }
+renderHist();
+</script>
+</body>
+</html>
